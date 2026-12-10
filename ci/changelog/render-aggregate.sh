@@ -4,7 +4,8 @@
 # Wholesale rebuild (never appended), so parallel branches cannot make it
 # diverge, and pruned pages drop off automatically. Layout:
 #
-#   1. a summary TABLE of every kept version (Version | Date | Type), newest-first
+#   1. a summary TABLE of every kept version (Version | Published (UTC) | Type),
+#      the date with the publish time beside it in small type, newest-first
 #      BY COMMIT TIME (the `ts` marker) so versions published the same day still
 #      order correctly
 #   2. Releases            — N.N.N pages (all kept), newest-first
@@ -84,6 +85,10 @@ rcs=$(list_versions | grep -E '^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$' | sort -rV \
 
 # A YYYY-MM-DD from a page's heading, or em dash.
 pdate() { grep -m1 '^## ' "$1" 2>/dev/null | grep -oE '20[0-9]{2}-[0-9]{2}-[0-9]{2}' | head -1; }
+# The publish time (HH:MM UTC) beside that date, or empty. Pages written before
+# times were recorded have none, and their row shows the date alone.
+ptime() { grep -m1 '^## ' "$1" 2>/dev/null | grep -oE 'class="time">[0-9]{2}:[0-9]{2}' \
+  | grep -oE '[0-9]{2}:[0-9]{2}' | head -1; }
 # The commit-time epoch embedded in the page's marker (sort key).
 pts()   { grep -m1 -oE 'ts:[0-9]+' "$1" 2>/dev/null | sed 's/^ts://'; }
 # A stable HTML-anchor id for a version (so the table can link to its section).
@@ -145,14 +150,14 @@ section() {  # $1 = heading  $2 = newline list of versions
 
   # ---- summary table, newest-first by commit time (ts) across ALL kinds ----
   # Emitting releases, then RCs, then develop would bury a fresh develop build
-  # under an older release; rows are collected as "ts|date|version|type" and
+  # under an older release; rows are collected as "ts|date|time|version|type" and
   # reverse-sorted on ts. Stable, so same-ts rows keep release > rc > develop.
   tbl=$(mktemp)
   emit() {  # $1 = version list  $2 = type label
     printf '%s\n' "$1" | while IFS= read -r v; do
       [ -n "$v" ] || continue
       f="${vdir}/${v}.md"
-      printf '%s|%s|%s|%s\n' "$(pts "$f")" "$(pdate "$f")" "$v" "$2"
+      printf '%s|%s|%s|%s|%s\n' "$(pts "$f")" "$(pdate "$f")" "$(ptime "$f")" "$v" "$2"
     done
   }
   {
@@ -162,11 +167,14 @@ section() {  # $1 = heading  $2 = newline list of versions
     emit "$branches"   "branch"
   } | sed 's/^|/0|/' > "$tbl"     # missing ts -> 0, so it sorts last
 
-  echo "| Version | Date | Type | Notes |"
+  echo "| Version | Published (UTC) | Type | Notes |"
   echo "| --- | --- | --- | --- |"
-  sort -s -t'|' -k1,1rn "$tbl" | while IFS='|' read -r ts d v t; do
+  sort -s -t'|' -k1,1rn "$tbl" | while IFS='|' read -r ts d tm v t; do
     [ -n "$v" ] || continue
     [ -n "$d" ] || d="—"
+    # Time a point smaller beside the date (site CSS: .time), so the date leads.
+    # "UTC" is in the column header, not repeated on every row.
+    [ -n "$tm" ] && d="${d} <span class=\"time\">${tm}</span>"
     label="$v"; case "$v" in branch-*) label="${v#branch-}" ;; esac   # show branch name, not the file key
     if is_withdrawn "$v"; then t="${t} · **withdrawn**"; fi
     # Passed through as markdown, exactly as written in .marked -- so `**bold**`,
