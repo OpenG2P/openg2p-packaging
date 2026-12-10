@@ -328,6 +328,40 @@ contains "newest-by-time row is the later develop build" "$first_row" "0.0.0-dev
 rm -rf "$sd" "$Ps"
 
 echo
+echo "publish time: written once into the heading, shown small beside the date"
+pt=$(mktemp -d); Ppt=$(mktemp -d)
+git -C "$pt" init -q -b develop; git -C "$pt" config user.email t@t; git -C "$pt" config user.name t
+git -C "$pt" commit -q --allow-empty -m base
+git -C "$pt" commit -q --allow-empty -m "G2P-60 first build"
+# An older page, written before times were recorded: no TIME.
+( cd "$pt" && REPO=pt VERSION=0.0.0-develop.2 FROZEN=false REVISION=$(git rev-parse HEAD) \
+    PAGES_DIR="$Ppt" SKIP_AI=true DATE=2026-08-02 bash "$HERE/run.sh" >/dev/null )
+git -C "$pt" commit -q --allow-empty -m "G2P-61 second build"
+( cd "$pt" && REPO=pt VERSION=0.0.0-develop.3 FROZEN=false REVISION=$(git rev-parse HEAD) \
+    PAGES_DIR="$Ppt" SKIP_AI=true DATE=2026-08-02 TIME=14:07 bash "$HERE/run.sh" >/dev/null )
+git -C "$pt" tag 4.0.0
+( cd "$pt" && REPO=pt VERSION=4.0.0 FROZEN=true REVISION=$(git rev-parse HEAD) \
+    PAGES_DIR="$Ppt" SKIP_AI=true DATE=2026-08-03 TIME=09:30 bash "$HERE/run.sh" >/dev/null )
+check    "develop heading carries the time" \
+  '## pt — develop 0.0.0-develop.3 (2026-08-02 <span class="time">14:07 UTC</span>)' \
+  "$(head -1 "$Ppt/pt/versions/0.0.0-develop.3.md")"
+check    "release heading carries the time" \
+  '## pt 4.0.0 — 2026-08-03 <span class="time">09:30 UTC</span>' \
+  "$(head -1 "$Ppt/pt/versions/4.0.0.md")"
+check    "a page without a time keeps the plain heading" \
+  '## pt — develop 0.0.0-develop.2 (2026-08-02)' "$(head -1 "$Ppt/pt/versions/0.0.0-develop.2.md")"
+ptagg=$(cat "$Ppt/pt/CHANGELOG.md")
+contains "table header names the column" "$ptagg" "| Version | Published (UTC) | Type | Notes |"
+contains "table shows date + small time" "$ptagg" '| 2026-08-02 <span class="time">14:07</span> | develop |'
+contains "release row shows its time"    "$ptagg" '| 2026-08-03 <span class="time">09:30</span> | release |'
+contains "an old page shows the date alone" "$ptagg" '(#v-0-0-0-develop-2) | 2026-08-02 | develop |'
+# Re-running the build must not rewrite the time: the page is written once.
+( cd "$pt" && REPO=pt VERSION=4.0.0 FROZEN=true REVISION=$(git rev-parse HEAD) \
+    PAGES_DIR="$Ppt" SKIP_AI=true DATE=2026-08-09 TIME=23:59 bash "$HERE/run.sh" >/dev/null )
+contains "a re-run keeps the original time" "$(cat "$Ppt/pt/CHANGELOG.md")" '| 2026-08-03 <span class="time">09:30</span> | release |'
+rm -rf "$pt" "$Ppt"
+
+echo
 echo "structural digest (git-derived, bounded)"
 mkdir -p "$REPO_DIR/backend/migrations" "$REPO_DIR/ui"
 echo "route" > "$REPO_DIR/backend/api_controller.py"
@@ -500,7 +534,7 @@ for n in 2 3 4 5; do mkrun "$n"; done      # KEEP=3, so 1 and 2 would normally b
 check    "the marked page is present"          yes "$([ -f "$Pmk/mk/versions/0.0.0-develop.1.md" ] && echo yes || echo no)"
 check    "an unmarked page is present too"     yes "$([ -f "$Pmk/mk/versions/0.0.0-develop.2.md" ] && echo yes || echo no)"
 mkagg=$(cat "$Pmk/mk/CHANGELOG.md")
-contains "table has a Notes column"  "$mkagg" "| Version | Date | Type | Notes |"
+contains "table has a Notes column"  "$mkagg" "| Version | Published (UTC) | Type | Notes |"
 # The note must also reach the version's own section on the page, and it must get
 # there WITHOUT rebuilding: marking happens long after the page was written, so
 # re-rendering only the aggregate has to be enough.

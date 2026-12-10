@@ -863,7 +863,12 @@ jobs:
             fi
           fi
 
-          DATE="$(date -u +%Y-%m-%d)" bash .openg2p-ci/ci/changelog/run.sh
+          # Publish time (UTC). This job runs only after the images and chart have
+          # published, so "now" is when the version actually became available --
+          # several builds a day need the time, not just the date. One `date` call,
+          # so the date and time can never straddle midnight.
+          now="$(date -u '+%Y-%m-%d %H:%M')"
+          DATE="${now% *}" TIME="${now#* }" bash .openg2p-ci/ci/changelog/run.sh
 
       - name: Publish to changelog branch
         if: steps.run.outputs.published == 'true'

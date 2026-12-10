@@ -16,6 +16,11 @@
 # summary short; the cumulative view is not repeated on every build.
 #
 #   env: PAGES_DIR REPO REPO_DISPLAY VERSION REVISION PREV_VERSION DATE TS MODE(…)
+#        TIME                  HH:MM UTC the version published (optional). Written
+#                              into the heading beside the date, in a
+#                              <span class="time"> the site renders a point smaller.
+#                              The heading is written once, so the time never drifts;
+#                              render-aggregate.sh reads it back for the table.
 #        NOTES_FILE            the notes for THIS page's range (delta, or cumulative
 #                              for a release)
 #        BASE_LABEL            what the range is measured from, as shown on the page
@@ -80,6 +85,10 @@ marker="<!-- build:${VERSION} revision:${REVISION} ts:${TS:-0} -->"
 # Display name in headings keeps subgroup slashes (spar/spar); REPO stays the flat
 # folder key used for paths. Falls back to the folder key on forges without subgroups.
 disp="${REPO_DISPLAY:-$REPO}"
+# The date as shown in headings, with the publish time beside it when known. The
+# time sits in its own span so the date stays the prominent part.
+when="${DATE}"
+[ -n "${TIME:-}" ] && when="${DATE} <span class=\"time\">${TIME} UTC</span>"
 
 if [ "${SUMMARY_OK:-false}" = true ] && [ -s "${SUMMARY_FILE:-/dev/null}" ]; then
   summary=$(bash "$HERE/linkify.sh" <"$SUMMARY_FILE")
@@ -158,7 +167,7 @@ case "$MODE" in
     echo "page for ${VERSION} already exists; left untouched"
   else
     {
-      echo "## ${disp} ${VERSION} — ${DATE}"
+      echo "## ${disp} ${VERSION} — ${when}"
       echo
       echo "${marker}"
       echo
@@ -205,7 +214,7 @@ case "$MODE" in
   if [ -f "${vdir}/${VERSION}.md" ]; then
     echo "page for ${VERSION} already exists; left untouched"
   else
-    delta_body "${disp} ${VERSION} — ${DATE}" > "${vdir}/${VERSION}.md"
+    delta_body "${disp} ${VERSION} — ${when}" > "${vdir}/${VERSION}.md"
     fi
     ;;
   library)
@@ -215,7 +224,7 @@ case "$MODE" in
     branch="${BRANCH:-$VERSION}"
     safe=$(printf '%s' "$branch" | sed 's#[^A-Za-z0-9._-]#-#g')   # filesystem-safe id
     {
-      echo "## ${disp} — \`${branch}\` branch (${DATE})"
+      echo "## ${disp} — \`${branch}\` branch (${when})"
       echo
       echo "_moving branch · latest commit \`${short_rev}\` · baseline: ${rel_label}${art}_"
       echo "${marker}"
@@ -243,7 +252,7 @@ case "$MODE" in
   if [ -f "${vdir}/${VERSION}.md" ]; then
     echo "page for ${VERSION} already exists; left untouched"
   else
-    delta_body "${disp} — develop ${VERSION} (${DATE})" > "${vdir}/${VERSION}.md"
+    delta_body "${disp} — develop ${VERSION} (${when})" > "${vdir}/${VERSION}.md"
     fi
     rm -f "${vdir}/unreleased.md"      # retire the legacy single rolling page
     ;;
