@@ -12,7 +12,7 @@
 #     PAGES_DIR    checkout of the changelog gh-pages branch
 #     DATE         YYYY-MM-DD (passed in, for reproducibility)
 #     TIME         HH:MM, UTC, when the version published (optional; shown next to
-#                  the date in small type. Absent -> the date alone, as before)
+#                  the date in small type). Not passed -> taken here, see below
 #     SKIP_AI      true -> commit messages only, no API call
 #     REGEN_VERSION  non-empty -> re-summarise an existing page, nothing else
 #     OPENROUTER_API_KEY / OPENROUTER_MODEL / OPENROUTER_FALLBACKS / MAX_TOKENS
@@ -27,6 +27,17 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 out() { [ -n "${GITHUB_OUTPUT:-}" ] && printf '%s=%s\n' "$1" "$2" >>"$GITHUB_OUTPUT"; printf '%s=%s\n' "$1" "$2"; }
+
+# Publish time. The shared build-publish.yml passes TIME with DATE, but a repo
+# that keeps its own copy of the workflow (commons, keycloak-themes) passes DATE
+# alone. Take the time here for those: this script runs in the changelog job,
+# moments after DATE was stamped, so it means the same thing. Only while the
+# date still matches -- across midnight the time would pair with the wrong day,
+# and the page keeps the date alone instead.
+if [ -z "${TIME:-}" ]; then
+  now="$(date -u '+%Y-%m-%d %H:%M')"
+  if [ "${now% *}" = "${DATE:-}" ]; then TIME="${now#* }"; fi
+fi
 
 # Record this repo's display name + links for the site. REPO is the FLAT folder key
 # (filesystem/URL safe); REPO_DISPLAY keeps the subgroup path so a project at

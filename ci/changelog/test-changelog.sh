@@ -359,6 +359,15 @@ contains "an old page shows the date alone" "$ptagg" '(#v-0-0-0-develop-2) | 202
 ( cd "$pt" && REPO=pt VERSION=4.0.0 FROZEN=true REVISION=$(git rev-parse HEAD) \
     PAGES_DIR="$Ppt" SKIP_AI=true DATE=2026-08-09 TIME=23:59 bash "$HERE/run.sh" >/dev/null )
 contains "a re-run keeps the original time" "$(cat "$Ppt/pt/CHANGELOG.md")" '| 2026-08-03 <span class="time">09:30</span> | release |'
+# A repo with its own copy of the workflow passes DATE alone (today): the time is
+# taken by run.sh itself, so its catalogue shows one too.
+git -C "$pt" commit -q --allow-empty -m "G2P-62 build from a workflow that passes DATE only"
+today=$(date -u +%Y-%m-%d)
+( cd "$pt" && REPO=pt VERSION=0.0.0-develop.6 FROZEN=false REVISION=$(git rev-parse HEAD) \
+    PAGES_DIR="$Ppt" SKIP_AI=true DATE="$today" bash "$HERE/run.sh" >/dev/null )
+dh=$(head -1 "$Ppt/pt/versions/0.0.0-develop.6.md")
+check "DATE alone (today) still gets a time" yes \
+  "$(printf '%s' "$dh" | grep -qE "\(${today} <span class=\"time\">[0-9]{2}:[0-9]{2} UTC</span>\)$" && echo yes || echo no)"
 rm -rf "$pt" "$Ppt"
 
 echo
