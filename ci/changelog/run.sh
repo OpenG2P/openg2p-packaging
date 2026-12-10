@@ -11,6 +11,8 @@
 #     REVISION     full commit sha
 #     PAGES_DIR    checkout of the changelog gh-pages branch
 #     DATE         YYYY-MM-DD (passed in, for reproducibility)
+#     TIME         HH:MM, UTC, when the version published (optional; shown next to
+#                  the date in small type. Absent -> the date alone, as before)
 #     SKIP_AI      true -> commit messages only, no API call
 #     REGEN_VERSION  non-empty -> re-summarise an existing page, nothing else
 #     OPENROUTER_API_KEY / OPENROUTER_MODEL / OPENROUTER_FALLBACKS / MAX_TOKENS
@@ -329,7 +331,7 @@ if [ -n "$notes_src" ] && [ -s "$notes_src" ]; then
 fi
 
 PAGES_DIR="$PAGES_DIR" REPO="$REPO" REPO_DISPLAY="$REPO_DISPLAY" VERSION="$VERSION" REVISION="$REVISION" TS="$TS" \
-  PREV_VERSION="$PREV_VERSION" DATE="$DATE" MODE="$MODE" \
+  PREV_VERSION="$PREV_VERSION" DATE="$DATE" TIME="${TIME:-}" MODE="$MODE" \
   NOTES_FILE="$work/notes.md" SUMMARY_FILE="$work/summary.md" SUMMARY_OK="$SUMMARY_OK" \
   BASE_LABEL="$BASE_LABEL" SUMMARY_OMIT="$SUMMARY_OMIT" \
   RELEASE_NOTES_FILE="$RELEASE_NOTES_FILE" \
